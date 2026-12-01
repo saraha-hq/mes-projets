@@ -285,10 +285,6 @@ main h2{font-size:27px;font-weight:700;margin-bottom:2px}
 .pills{display:flex;gap:6px;flex-wrap:wrap}
 .pills button{border:1px solid color-mix(in srgb,var(--acc) 35%,var(--line));background:var(--card);color:var(--acc);padding:6px 13px;border-radius:99px;font-size:13px;font-weight:600;transition:all .15s}
 .pills button:hover{background:var(--acc);border-color:var(--acc);color:#fff}
-@media(min-width:1100px){
-  body.po:not(.pw) .app{padding-right:470px}
-  body.po:not(.pw) .panel{width:470px;border-radius:0;box-shadow:none;border-left:1px solid var(--line)}
-}
 @media(max-width:760px){
   .row::after{left:40px}
   .vbar select{font-size:15px!important}
@@ -338,6 +334,12 @@ main h2{font-size:27px;font-weight:700;margin-bottom:2px}
 body{font-family:'Lexend',system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:14.5px;line-height:1.5}
 aside h1,main h2,.ttl,.fstep,.welcome h3{letter-spacing:0}
 .rt{font-size:14.5px}
+.nav.over{background:var(--accs);box-shadow:0 0 0 2px var(--acc) inset}
+.row[draggable=true]{-webkit-user-drag:element}
+.row.picked{box-shadow:inset 0 0 0 2px var(--acc);background:var(--accs)}
+.pact .ghost:disabled{opacity:.4;cursor:default}
+.panel{height:100vh;height:100dvh;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding-bottom:calc(60px + env(safe-area-inset-bottom))}
+@media(max-width:760px){.panel{width:100vw;border-radius:0;padding-left:16px;padding-right:16px}.focus{height:100vh;height:100dvh}}
 </style>
 </head>
 <body>
@@ -591,7 +593,7 @@ function rowHTML(t,showProj){
   const c=project(t.projectId),today=todayS(),subs=t.subs||[],sd=subs.filter(s=>s.done).length;
   const late=t.status==='todo'&&t.due&&t.due<today,open=ui.exp.has(t.id);
   const en=enterCls(t.id);
-  return `<div class="trow ${en.c}" style="${en.s}"><div class="row ${t.status==='done'?'done':''} ${late?'overdue':''}" data-id="${t.id}"><button class="chk" data-act="toggle" aria-label="Terminer"></button><div class="rb"><div class="rt">${esc(t.title)||'<i>Sans titre</i>'}</div>${(()=>{const n=subs.find(x=>!x.done);return n&&t.status==='todo'?`<div class="nx">▶ ${esc(n.title)||'…'}</div>`:'';})()}<div class="rm">${stageBadge(t)}${labChips(t)}${showProj&&c?`<span class="chip"><span class="dot" style="background:${c.color}"></span>${esc(c.name)}</span>`:''}${t.rec?`<span>↻ ${recText(t.rec)}</span>`:''}${subs.length?`<span>☑ ${sd}/${subs.length}</span>`:''}${t.desc?'<span title="Description">≡</span>':''}${(t.comments||[]).length?`<span title="Commentaires">💬 ${t.comments.length}</span>`:''}</div></div><div class="rd ${late?'late':''}">${t.due?dueLabel(t.due):''}</div><button class="exp ${subs.length?'':'x0'}" data-act="exp" aria-label="Sous-tâches">${open?'▾':'▸'}</button></div>${open&&subs.length?`<div class="subl">${subs.map(s=>subRow(t,s)).join('')}</div>`:''}</div>`;
+  return `<div class="trow ${en.c}" style="${en.s}"><div class="row ${t.status==='done'?'done':''} ${late?'overdue':''} ${ui.sel&&ui.sel.has(t.id)?'picked':''}" data-id="${t.id}" draggable="true"><button class="chk" data-act="toggle" aria-label="Terminer"></button><div class="rb"><div class="rt">${esc(t.title)||'<i>Sans titre</i>'}</div>${(()=>{const n=subs.find(x=>!x.done);return n&&t.status==='todo'?`<div class="nx">▶ ${esc(n.title)||'…'}</div>`:'';})()}<div class="rm">${stageBadge(t)}${labChips(t)}${showProj&&c?`<span class="chip"><span class="dot" style="background:${c.color}"></span>${esc(c.name)}</span>`:''}${t.rec?`<span>↻ ${recText(t.rec)}</span>`:''}${subs.length?`<span>☑ ${sd}/${subs.length}</span>`:''}${t.desc?'<span title="Description">≡</span>':''}${(t.comments||[]).length?`<span title="Commentaires">💬 ${t.comments.length}</span>`:''}</div></div><div class="rd ${late?'late':''}">${t.due?dueLabel(t.due):''}</div><button class="exp ${subs.length?'':'x0'}" data-act="exp" aria-label="Sous-tâches">${open?'▾':'▸'}</button></div>${open&&subs.length?`<div class="subl">${subs.map(s=>subRow(t,s)).join('')}</div>`:''}</div>`;
 }
 function cardHTML(t,showProj){
   const c=project(t.projectId),today=todayS(),subs=t.subs||[],sd=subs.filter(s=>s.done).length;
@@ -655,7 +657,10 @@ function renderListCore(){
 }
 function renderList(){
   renderListCore();markSel();
-  {const pp=project(ui.proj);$('#pact').innerHTML=(S.tasks.length?`<button class="ghost" data-pa="recap">📋 Copier le récap du jour</button>`:'')+(pp?`<button class="ghost" data-pa="ren">✎ Renommer le projet</button><button class="ghost dng" data-pa="del">🗑 Supprimer le projet</button>`:'');}
+  if(ui.view!=='done'||ui.proj) ui.sel=null;
+  const nd=S.tasks.filter(t=>t.status==='done').length;
+  const dnBar=(ui.view==='done'&&!ui.proj&&nd)?(ui.sel?`<button class="ghost" data-pa="selall">Tout sélectionner</button><button class="ghost dng" data-pa="seldel" ${ui.sel.size?'':'disabled'}>🗑 Supprimer la sélection (${ui.sel.size})</button><button class="ghost" data-pa="selcancel">Annuler</button>`:`<button class="ghost" data-pa="selmode">☑ Sélectionner</button><button class="ghost" data-pa="old">🧹 Vider celles de plus de 30 jours</button><button class="ghost dng" data-pa="all">🗑 Tout vider (${nd})</button>`):'';
+  {const pp=project(ui.proj);$('#pact').innerHTML=dnBar+(ui.view==='done'&&!ui.proj?'':(S.tasks.length?`<button class="ghost" data-pa="recap">📋 Copier le récap du jour</button>`:''))+(pp?`<button class="ghost" data-pa="ren">✎ Renommer le projet</button><button class="ghost dng" data-pa="del">🗑 Supprimer le projet</button>`:'');}
   if(ui.label){const s=$('#subh');s.innerHTML=esc(s.textContent)+` · <span class="lab" style="--lc:${labColor(ui.label)}">${esc(ui.label)}<button data-act="clrlabel" aria-label="Retirer le filtre">✕</button></span>`;}
 }
 const renderAll=keep=>{renderSide();renderList();if(ui.open&&!keep) renderPanel();};
@@ -803,7 +808,7 @@ function renderPanel(){
   <div class="lbl">Étapes à suivre (sous-tâches)</div><div id="subs">${subsHTML(t)}</div>
   <div class="lbl">Description</div><div id="desc">${descHTML(t,false)}</div>
   <div class="lbl">Commentaires</div><div id="cmts">${cmtHTML(t)}</div>
-  <div class="acts"><button class="btn d" data-act="del">Supprimer</button><button class="btn p" data-act="ptoggle">${t.status==='done'?'Rouvrir':'Terminer'}</button></div>`;
+  <div class="acts"><button class="btn d" data-act="del">Supprimer</button><button class="btn" data-act="dup">⧉ Dupliquer</button><button class="btn p" data-act="ptoggle">${t.status==='done'?'Rouvrir':'Terminer'}</button></div>`;
 }
 function openPanel(id){ui.open=id;renderPanel();$('#panel').classList.add('open');$('#panel').classList.toggle('wide',!!ui.wide);document.body.classList.add('po');document.body.classList.toggle('pw',!!ui.wide);markSel();}
 function closePanel(){ui.open=null;$('#panel').classList.remove('open');document.body.classList.remove('po');markSel();}
@@ -872,6 +877,18 @@ $('#projects').onclick=async e=>{
       S.tasks=S.tasks.filter(t=>t.projectId!==c.id);S.projects=S.projects.filter(x=>x.id!==c.id);if(ui.proj===c.id){ui.proj=null;}if(ui.open&&!byId(ui.open))closePanel();save();renderAll();}return;}
   const b=e.target.closest('[data-proj]');if(b){ui.proj=b.dataset.proj;ui.showDone=false;setLast(ui.proj);renderAll();animList();}
 };
+async function delTasks(ids){
+  const L=S.tasks.filter(t=>ids.has(t.id)&&t.status==='done');if(!L.length) return;
+  const n=L.length,pl=n>1?'s':'';
+  if(!await askConfirm(`Supprimer définitivement ${n} tâche${pl} terminée${pl} ?`,'Supprimer')) return;
+  const set=new Set(L.map(t=>t.id));
+  S.tasks=S.tasks.filter(t=>!set.has(t.id));ui.sel=null;if(ui.open&&!byId(ui.open)) closePanel();save();renderAll();
+  toast(`${n} tâche${pl} supprimée${pl}`,'Annuler',()=>{for(const t of L){delete S.deleted[t.id];S.tasks.push(t);}save();renderAll();});
+}
+$('#list').addEventListener('click',e=>{
+  if(!ui.sel) return;const r=e.target.closest('.row');if(!r) return;
+  e.stopPropagation();e.preventDefault();const id=r.dataset.id;ui.sel.has(id)?ui.sel.delete(id):ui.sel.add(id);renderList();
+},true);
 function recapText(){
   const today=todayS(),p=project(ui.proj);
   const done=S.tasks.filter(t=>t.status==='done'&&t.doneAt&&fmt(new Date(t.doneAt))===today&&(!p||t.projectId===p.id));
@@ -897,10 +914,29 @@ async function copyRecap(){
 $('#pact').onclick=e=>{
   const b=e.target.closest('[data-pa]');if(!b) return;
   if(b.dataset.pa==='recap'){copyRecap();return;}
+  const k=b.dataset.pa;
+  if(k==='selmode'){ui.sel=new Set();renderList();return;}
+  if(k==='selcancel'){ui.sel=null;renderList();return;}
+  if(k==='selall'){ui.sel=new Set(S.tasks.filter(t=>t.status==='done'&&lf(t)).map(t=>t.id));renderList();return;}
+  if(k==='seldel'){delTasks(new Set(ui.sel||[]));return;}
+  if(k==='all'){delTasks(new Set(S.tasks.filter(t=>t.status==='done').map(t=>t.id)));return;}
+  if(k==='old'){const lim=Date.now()-30*864e5;const ids=new Set(S.tasks.filter(t=>t.status==='done'&&(t.doneAt||0)<lim).map(t=>t.id));if(!ids.size){toast('Aucune tâche terminée depuis plus de 30 jours.');return;}delTasks(ids);return;}
   if(!ui.proj) return;
   const sel=document.querySelector('#projects [data-proj="'+ui.proj+'"] [data-'+(b.dataset.pa==='ren'?'ren':'delp')+']');
   if(sel) sel.click();
 };
+let dragTask=null;
+const clearOver=()=>document.querySelectorAll('#projects .nav.over').forEach(x=>x.classList.remove('over'));
+$('#list').addEventListener('dragstart',e=>{const r=e.target.closest&&e.target.closest('.row,.card');if(!r) return;dragTask=r.dataset.id;try{e.dataTransfer.setData('text/plain',dragTask);e.dataTransfer.effectAllowed='move';}catch(er){}});
+$('#list').addEventListener('dragend',()=>{dragTask=null;clearOver();});
+$('#projects').addEventListener('dragover',e=>{const b=e.target.closest('[data-proj]');if(!b||!dragTask) return;e.preventDefault();clearOver();b.classList.add('over');});
+$('#projects').addEventListener('dragleave',e=>{if(!e.relatedTarget||!e.relatedTarget.closest||!e.relatedTarget.closest('#projects')) clearOver();});
+$('#projects').addEventListener('drop',e=>{
+  const b=e.target.closest('[data-proj]');clearOver();if(!b||!dragTask) return;e.preventDefault();
+  const t=byId(dragTask),pid=b.dataset.proj;dragTask=null;if(!t||t.projectId===pid) return;
+  const prev=t.projectId,c=project(pid);t.projectId=pid;touch(t);renderAll();
+  toast('Déplacée vers « '+c.name+' »','Annuler',()=>{t.projectId=prev;touch(t);renderAll();});
+});
 $('#addProj').onclick=async()=>{const c=addProject(await askText('Nom du nouveau projet',''));if(c){ui.proj=c.id;setLast(c.id);renderAll();}};
 $('#list').onclick=e=>{
   const act=e.target.closest('[data-act]');
@@ -973,6 +1009,11 @@ P.addEventListener('click',async e=>{
   else if(a.dataset.act==='wide'){ui.wide=!ui.wide;$('#panel').classList.toggle('wide',ui.wide);document.body.classList.toggle('pw',ui.wide);}
   else if(a.dataset.act==='rpreset'&&t){setFreq(t,a.dataset.f);}
   else if(a.dataset.act==='rstop'&&t){setFreq(t,'');}
+  else if(a.dataset.act==='dup'&&t){
+    const c=newTask({title:t.title+' (copie)',desc:t.desc,projectId:t.projectId,due:t.due,labels:[...(t.labels||[])],stage:'todo',
+      subs:(t.subs||[]).map(x=>({id:uid(),title:x.title,done:false,due:x.due})),edited:true});
+    S.tasks.push(c);save();renderAll(true);openPanel(c.id);toast('Tâche dupliquée (sans répétition ni commentaires).','Annuler',()=>{S.tasks=S.tasks.filter(x=>x.id!==c.id);if(ui.open===c.id) closePanel();save();renderAll();});
+  }
   else if(a.dataset.act==='split'&&t){openSplit(t);}
   else if(a.dataset.act==='focus'&&t){openFocus(t.id);}
   else if(a.dataset.act==='dedit'&&t){$('#desc').innerHTML=descHTML(t,true);const ta=$('#f-desc');ta.focus();ta.setSelectionRange(ta.value.length,ta.value.length);autogrow(ta);}
