@@ -8,6 +8,9 @@
 <link rel="icon" type="image/png" href="icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#5b50e6">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@300..700&display=swap" rel="stylesheet">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -331,6 +334,10 @@ main h2{font-size:27px;font-weight:700;margin-bottom:2px}
 .fdots i.on{background:var(--ok)}
 .fdots i.cur{background:var(--acc);transform:scale(1.35);box-shadow:0 0 0 4px var(--accs)}
 .fcount{font-size:13px;color:var(--mut);margin-top:-8px}
+.pact{display:flex;gap:4px;margin:-8px 0 10px;flex-wrap:wrap}.pact .ghost{font-size:12.5px;padding:3px 8px}.pact .dng:hover{color:var(--red);background:color-mix(in srgb,var(--red) 10%,transparent)}
+body{font-family:'Lexend',system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:14.5px;line-height:1.5}
+aside h1,main h2,.ttl,.fstep,.welcome h3{letter-spacing:0}
+.rt{font-size:14.5px}
 </style>
 </head>
 <body>
@@ -348,6 +355,7 @@ main h2{font-size:27px;font-weight:700;margin-bottom:2px}
   <main>
     <div class="head"><h2 id="title"></h2><div class="seg" id="seg"><button data-mode="list">☰ Liste</button><button data-mode="board">▦ Tableau</button></div></div>
     <div class="sub-h" id="subh"></div>
+    <div class="pact" id="pact"></div>
     <input class="quick" id="quick" placeholder="Ajouter une tâche… (Entrée)" autocomplete="off">
     <div class="vbar" id="vbar"></div>
     <div id="list"></div>
@@ -647,6 +655,7 @@ function renderListCore(){
 }
 function renderList(){
   renderListCore();markSel();
+  {const pp=project(ui.proj);$('#pact').innerHTML=(S.tasks.length?`<button class="ghost" data-pa="recap">📋 Copier le récap du jour</button>`:'')+(pp?`<button class="ghost" data-pa="ren">✎ Renommer le projet</button><button class="ghost dng" data-pa="del">🗑 Supprimer le projet</button>`:'');}
   if(ui.label){const s=$('#subh');s.innerHTML=esc(s.textContent)+` · <span class="lab" style="--lc:${labColor(ui.label)}">${esc(ui.label)}<button data-act="clrlabel" aria-label="Retirer le filtre">✕</button></span>`;}
 }
 const renderAll=keep=>{renderSide();renderList();if(ui.open&&!keep) renderPanel();};
@@ -862,6 +871,35 @@ $('#projects').onclick=async e=>{
     if(await askConfirm(`Supprimer le projet « ${c.name} »${n?` et ses ${n} tâche${n>1?'s':''}`:''} ?`,'Supprimer')){
       S.tasks=S.tasks.filter(t=>t.projectId!==c.id);S.projects=S.projects.filter(x=>x.id!==c.id);if(ui.proj===c.id){ui.proj=null;}if(ui.open&&!byId(ui.open))closePanel();save();renderAll();}return;}
   const b=e.target.closest('[data-proj]');if(b){ui.proj=b.dataset.proj;ui.showDone=false;setLast(ui.proj);renderAll();animList();}
+};
+function recapText(){
+  const today=todayS(),p=project(ui.proj);
+  const done=S.tasks.filter(t=>t.status==='done'&&t.doneAt&&fmt(new Date(t.doneAt))===today&&(!p||t.projectId===p.id));
+  const head='Récap du '+new Date().toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'});
+  if(!done.length) return null;
+  const groups=new Map();
+  for(const t of done){const k=t.projectId||'';if(!groups.has(k)) groups.set(k,[]);groups.get(k).push(t);}
+  let out=head+(p?' — '+p.name:'')+'\n';
+  for(const [k,ts] of groups){
+    if(!p) out+='\n'+(project(k)?.name||'Sans projet')+'\n';
+    for(const t of ts) out+='✓ '+t.title+'\n';
+  }
+  const nxt=S.tasks.filter(t=>t.status==='todo'&&t.due&&(!p||t.projectId===p.id)&&t.due>=today).sort(byDue).slice(0,3);
+  if(nxt.length) out+='\nProchainement\n'+nxt.map(t=>'→ '+t.title+' ('+dueLabel(t.due)+')').join('\n')+'\n';
+  return out.trim();
+}
+async function copyRecap(){
+  const tx=recapText();
+  if(!tx){toast("Aucune tâche terminée aujourd'hui pour l'instant.");return;}
+  try{await navigator.clipboard.writeText(tx);toast('Récap copié : colle-le dans Teams.');}
+  catch(e){const ta=document.createElement('textarea');ta.value=tx;document.body.appendChild(ta);ta.select();let ok=false;try{ok=document.execCommand('copy');}catch(er){}ta.remove();toast(ok?'Récap copié : colle-le dans Teams.':'Copie impossible sur cet appareil.');}
+}
+$('#pact').onclick=e=>{
+  const b=e.target.closest('[data-pa]');if(!b) return;
+  if(b.dataset.pa==='recap'){copyRecap();return;}
+  if(!ui.proj) return;
+  const sel=document.querySelector('#projects [data-proj="'+ui.proj+'"] [data-'+(b.dataset.pa==='ren'?'ren':'delp')+']');
+  if(sel) sel.click();
 };
 $('#addProj').onclick=async()=>{const c=addProject(await askText('Nom du nouveau projet',''));if(c){ui.proj=c.id;setLast(c.id);renderAll();}};
 $('#list').onclick=e=>{
