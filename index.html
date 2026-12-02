@@ -577,7 +577,8 @@ const ICON={
  today:'<svg class="ni" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="16" rx="4"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/></svg>',
  late:'<svg class="ni" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5M12 16.2v.01"/></svg>',
  upcoming:'<svg class="ni" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="16" rx="4"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4M8 14h8"/></svg>',
- all:'<svg class="ni" viewBox="0 0 24 24"><path d="M4 6.5h16M4 12h16M4 17.5h10"/></svg>',
+ cal:'<svg class="ni" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="16" rx="4"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4M7.5 13h.01M12 13h.01M16.5 13h.01M7.5 17h.01M12 17h.01"/></svg>',
+ all:'<svg class=""ni" viewBox="0 0 24 24"><path d="M4 6.5h16M4 12h16M4 17.5h10"/></svg>',
  done:'<svg class="ni" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/></svg>'};
 function markSel(){
   document.querySelectorAll('.row.sel,.card.sel').forEach(x=>x.classList.remove('sel'));
@@ -594,7 +595,7 @@ const seenIds=new Set();let enterN=0,dragId=null,moved=null;
 function enterCls(id){if(seenIds.has(id)) return {c:'',s:''};seenIds.add(id);return {c:'enter',s:`--i:${Math.min(enterN++,12)}`};}
 const stageBadge=t=>{const s=stageOf(t);return (s==='doing'||s==='blocked')?`<span class="sb s-${s}">${stageName(s)}</span>`:'';};
 function animList(){const L=$('#list');L.classList.remove('fadein');void L.offsetWidth;L.classList.add('fadein');}
-const VIEWS=[['today',"Aujourd'hui"],['late','En retard'],['upcoming','À venir'],['all','Toutes'],['done','Terminées']];
+const VIEWS=[['today',"Aujourd'hui"],['late','En retard'],['upcoming','À venir'],['cal','Calendrier'],['all','Toutes'],['done','Terminées']];
 const DAYS=[[1,'Lun'],[2,'Mar'],[3,'Mer'],[4,'Jeu'],[5,'Ven'],[6,'Sam'],[0,'Dim']];
 const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
 let lastProject=null;try{lastProject=localStorage.getItem('lastProject');}catch(e){}
@@ -664,7 +665,7 @@ function toast(msg,label,fn){
 /* ---------- rendu ---------- */
 function renderSide(){
   const today=todayS();
-  $('#views').innerHTML=VIEWS.map(([v,l])=>`<button class="nav ${ui.proj===null&&ui.view===v?'on':''} ${v==='late'&&viewCount('late',today)?'lateNav':''}" data-view="${v}">${ICON[v]}<span>${l}</span><span class="n">${v==='done'?'':(v==='all'?S.tasks.filter(t=>inView(t,v,today)&&lf(t)).length:viewCount(v,today))||''}</span></button>`).join('');
+  $('#views').innerHTML=VIEWS.map(([v,l])=>`<button class="nav ${ui.proj===null&&ui.view===v?'on':''} ${v==='late'&&viewCount('late',today)?'lateNav':''}" data-view="${v}">${ICON[v]}<span>${l}</span><span class="n">${v==='done'||v==='cal'?'':(v==='all'?S.tasks.filter(t=>inView(t,v,today)&&lf(t)).length:viewCount(v,today))||''}</span></button>`).join('');
   const cnt=id=>S.tasks.filter(t=>t.status==='todo'&&t.projectId===id).length||'';
   $('#projects').innerHTML=S.projects.map(c=>`<button class="nav ${ui.proj===c.id?'on':''}" data-proj="${c.id}"><span class="dot" style="background:${c.color}"></span>${esc(c.name)}<span class="n">${cnt(c.id)}</span><span class="ico" data-ren="${c.id}" title="Renommer">✎</span><span class="ico" data-delp="${c.id}" title="Supprimer">✕</span></button>`).join('')
     ||'<div style="color:var(--mut);font-size:13px;padding:4px 8px">Aucun projet — clique sur ＋</div>';
@@ -824,6 +825,7 @@ function renderListCore(){
     return;
   }
   if(!ready&&!S.tasks.length){$('#title').textContent='';$('#subh').textContent='';$('#list').innerHTML='<div class="empty">Chargement…</div>';return;}
+  if(!p&&ui.view==='cal'){$('#seg').style.display='none';$('main').classList.add('wide');renderCal(null);return;}
   const boardOK=!!p||ui.view==='all';
   $('#seg').style.display=boardOK?'':'none';
   [...$('#seg').children].forEach(b=>b.classList.toggle('on',b.dataset.mode===ui.mode));
