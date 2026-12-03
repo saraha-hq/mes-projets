@@ -414,6 +414,12 @@ aside h1,main h2,.ttl,.fstep,.welcome h3{letter-spacing:0}
 .smv{display:none;gap:2px;flex:none}
 .smv button{border:0;background:var(--accs);color:var(--acc);width:26px;height:26px;border-radius:7px;padding:0}
 @media(hover:none){.sgrip{display:none}.smv{display:flex}}
+.sub .st{resize:none;overflow:hidden;line-height:1.4;min-height:30px;white-space:pre-wrap;overflow-wrap:anywhere}
+.sub{align-items:flex-start}
+.sub .s-chk,.sub .sgrip,.sub .smv,.sub .sd,.sub .s-due{margin-top:3px}
+.sub.nxt::before{margin-top:7px}
+.panel .sub .st{font-size:15px}
+.ver{font-size:11px;color:var(--mut);margin:2px 0 6px}
 </style>
 </head>
 <body>
@@ -674,7 +680,7 @@ function renderSide(){
   $('#labels').innerHTML=labs.map(l=>`<button class="nav ${ui.label===l.name?'on':''}" data-label="${esc(l.name)}"><span class="dot" style="background:${labColor(l.name)}"></span>${esc(l.name)}<span class="n">${l.n||''}</span></button>`).join('')||'<div style="color:var(--mut);font-size:13px;padding:4px 8px">Aucune étiquette</div>';
   const txt={setup:'Synchro non configurée',ok:'☁ Synchronisé avec GitHub',saving:'☁ Synchronisation…',error:'⚠ Synchro impossible ('+(lastErr||'réseau')+')'}[status]||'';
   $('#bk').className='bk'+(status==='error'||status==='setup'?' warn':'');
-  $('#bk').innerHTML=`${esc(txt)}<div class="btns"><button class="btn" id="exp">Exporter</button><button class="btn" id="impb">Importer</button><button class="btn" id="gb">Guide</button><button class="btn" id="cfgb">Réglages</button></div>`;
+  $('#bk').innerHTML=`${esc(txt)}<div class="ver">version du 2 déc. · calendrier</div><div class="btns"><button class="btn" id="exp">Exporter</button><button class="btn" id="impb">Importer</button><button class="btn" id="gb">Guide</button><button class="btn" id="cfgb">Réglages</button></div>`;
 }
 function subRow(t,s){
   return `<div class="sl ${s.done?'dn':''}" data-tid="${t.id}" data-sid="${s.id}"><input type="checkbox" ${s.done?'checked':''} data-act="stoggle"><span class="t">${esc(s.title)||'<i>Sans titre</i>'}</span>${s.due?`<span class="d ${!s.done&&s.due<todayS()?'late':''}">${dueLabel(s.due)}</span>`:''}</div>`;
@@ -956,7 +962,7 @@ function recHTML(t){
 function subsHTML(t){
   const fu=t.subs.findIndex(x=>!x.done),dn=t.subs.filter(x=>x.done).length,n=t.subs.length;
   const prog=n?`<div class="sprog"><div class="bar"><i style="width:${Math.round(dn/n*100)}%"></i></div><span>${dn}/${n} étapes</span></div>`:'';
-  return prog+t.subs.map((s,i)=>`<div class="sub ${s.done?'dn':''} ${i===fu?'nxt':''}" data-sid="${s.id}"><span class="sgrip" draggable="true" title="Glisse pour changer l'ordre">⋮⋮</span><input type="checkbox" class="s-chk" ${s.done?'checked':''}><input class="st s-title" value="${esc(s.title)}"><input type="date" class="s-due" value="${s.due||''}"><span class="smv"><button data-act="sup" aria-label="Monter">↑</button><button data-act="sdn" aria-label="Descendre">↓</button></span><button class="sd" data-act="sdel" title="Supprimer">✕</button></div>`).join('')
+  return prog+t.subs.map((s,i)=>`<div class="sub ${s.done?'dn':''} ${i===fu?'nxt':''}" data-sid="${s.id}"><span class="sgrip" draggable="true" title="Glisse pour changer l'ordre">⋮⋮</span><input type="checkbox" class="s-chk" ${s.done?'checked':''}><textarea class="st s-title" rows="1">${esc(s.title)}</textarea><input type="date" class="s-due" value="${s.due||''}"><span class="smv"><button data-act="sup" aria-label="Monter">↑</button><button data-act="sdn" aria-label="Descendre">↓</button></span><button class="sd" data-act="sdel" title="Supprimer">✕</button></div>`).join('')
     +`<input class="sin" id="s-new" placeholder="Ajouter une étape (Entrée) — ou colle une liste">`
     +`<div class="rr tools2"><button type="button" class="btn" data-act="split">✂ Découper en étapes</button><button type="button" class="btn p" data-act="focus">🎯 Focus : une étape à la fois</button></div>`;
 }
@@ -1177,6 +1183,11 @@ $('#quick').onkeydown=e=>{
   S.tasks.push(newTask({title,projectId:pid,due:!ui.proj&&ui.view==='today'?todayS():null}));save();e.target.value='';renderAll();
 };
 const P=$('#panel');
+const fitSub=ta=>{ta.style.height='auto';ta.style.height=(ta.scrollHeight+1)+'px';};
+const fitSubs=()=>document.querySelectorAll('#panel .s-title').forEach(fitSub);
+new MutationObserver(()=>fitSubs()).observe(document.getElementById('panel'),{childList:true,subtree:true});
+window.addEventListener('resize',()=>setTimeout(fitSubs,50));
+setTimeout(fitSubs,300);
 let subDrag=null;
 function subClear(){document.querySelectorAll('.sub.dragging,.sub.ovt,.sub.ovb').forEach(x=>x.classList.remove('dragging','ovt','ovb'));}
 P.addEventListener('dragstart',e=>{const g=e.target.closest&&e.target.closest('.sgrip');if(!g) return;const r=g.closest('.sub');subDrag=r.dataset.sid;r.classList.add('dragging');try{e.dataTransfer.setData('text/plain',subDrag);e.dataTransfer.effectAllowed='move';e.dataTransfer.setDragImage&&e.dataTransfer.setDragImage(r,10,10);}catch(er){}});
@@ -1195,7 +1206,7 @@ P.addEventListener('input',e=>{
   const t=cur();if(!t) return;const id=e.target.id;
   if(id==='f-title'){t.title=e.target.value;touch(t);renderList();}
   else if(id==='f-desc'){t.desc=e.target.value;touch(t);autogrow(e.target);renderList();}
-  else if(e.target.classList.contains('s-title')){const s=t.subs.find(x=>x.id===e.target.closest('.sub').dataset.sid);s.title=e.target.value;touch(t);}
+  else if(e.target.classList.contains('s-title')){fitSub(e.target);e.target.value=e.target.value.replace(/\n/g,' ');const s=t.subs.find(x=>x.id===e.target.closest('.sub').dataset.sid);s.title=e.target.value;touch(t);}
 });
 P.addEventListener('change',async e=>{
   const t=cur();if(!t) return;const id=e.target.id,c=e.target.classList;
